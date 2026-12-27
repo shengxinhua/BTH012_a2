@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">
+  <defs>
+    <linearGradient id="stone" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#8e8372"/>
+      <stop offset="0.55" stop-color="#5b5349"/>
+      <stop offset="1" stop-color="#302c28"/>
+    </linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#4b443c"/>
+      <stop offset="1" stop-color="#1d1a18"/>
+    </linearGradient>
+  </defs>
+  <ellipse cx="48" cy="88" rx="33" ry="5" fill="#050504" opacity="0.38"/>
+  <path d="M9 85V35C9 16 25 5 48 5s39 11 39 30v50z" fill="url(#stone)" stroke="#0f0e0d" stroke-width="4.6"/>
+  <path d="M18 82V37c0-14 12-23 30-23s30 9 30 23v45z" fill="url(#wood)" stroke="#0f0e0d" stroke-width="4"/>
+  <path d="M31 82V35c0-9 7-14 17-14s17 5 17 14v47z" fill="#292522" stroke="#0f0e0d" stroke-width="3.2"/>
+  <path d="M32 37h32M32 59h32M48 21v61M27 19l8 12M69 19l-8 12" fill="none" stroke="#756958" stroke-width="3"/>
+  <path d="M25 45h9M62 45h9M24 68h11M61 68h11M34 80h11M51 80h11" fill="none" stroke="#dc7a3d" stroke-width="3"/>
+  <circle cx="59" cy="53" r="5" fill="#c29458" stroke="#0f0e0d" stroke-width="2.8"/>
+  <circle cx="59" cy="53" r="2" fill="#f4d28f"/>
+  <path d="M48 5l-8 9 8 8 8-8z" fill="#b87842" stroke="#0f0e0d" stroke-width="3"/>
+  <path d="M17 17l4 10M79 17l-4 10M48 3v7" stroke="#c9b89a" stroke-width="3"/>
+  <path d="M11 76h74" stroke="#aaa08e" stroke-width="2.4" opacity="0.7"/>
+</svg>

@@ -1,0 +1,1062 @@
+/* ==========================================================================
+   Ember Vault
+   Every visual rule lives in this file. The markup has no style attributes and
+   the scripts only toggle classes. Textures are local SVG patterns: the outer
+   page is a castle wall, while the board and floor tiles are rock.
+   ========================================================================== */
+
+:root {
+  --back: #12110f;
+  --panel: rgba(18, 17, 15, 0.82);
+  --tile-floor: rgba(47, 45, 41, 0.72);
+  --tile-wall: #393631;
+  --tile-treasure: rgba(44, 41, 36, 0.84);
+  --tile-altar: rgba(57, 50, 41, 0.84);
+  --tile-exit: #c9c2b3;
+  --tile-player: #ede7da;
+  --text: #ece7dd;
+  --text-dim: #a7a095;
+  --line: #4a443c;
+  --tile: 40px;
+  --gap: 1px;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background-color: var(--back);
+  background-image:
+    radial-gradient(ellipse at 50% 16%, rgba(124, 107, 83, 0.14), transparent 46%),
+    linear-gradient(180deg, rgba(8, 7, 6, 0.34), rgba(8, 7, 6, 0.7)),
+    url("../assets/castle-texture.svg");
+  background-size: auto, auto, 560px 560px;
+  background-attachment: fixed;
+  color: var(--text);
+  font-family: "Helvetica Neue", Arial, "Segoe UI", sans-serif;
+  font-size: 15px;
+  line-height: 1.6;
+}
+
+.app {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 24px;
+}
+
+.app::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 28%, rgba(3, 3, 2, 0.56) 100%);
+}
+
+.is-hidden {
+  display: none !important;
+}
+
+/* --- Shared text and buttons --------------------------------------------- */
+
+.title {
+  margin: 0 0 6px;
+  font-size: 2.4rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+}
+
+.subtitle {
+  margin: 0 0 26px;
+  color: var(--text-dim);
+  font-size: 0.92rem;
+}
+
+.objective {
+  margin: 0 0 22px;
+  max-width: 48ch;
+}
+
+.controls {
+  margin: 0 0 30px;
+  padding: 0;
+  list-style: none;
+  color: var(--text-dim);
+  font-size: 0.92rem;
+}
+
+.controls li {
+  margin-bottom: 4px;
+}
+
+.button {
+  font: inherit;
+  color: var(--text);
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+  transition: color 160ms ease, opacity 160ms ease, transform 160ms ease;
+}
+
+.button:hover,
+.button:focus-visible {
+  color: #ffffff;
+  opacity: 0.86;
+  transform: translateY(-1px);
+}
+
+.button--quiet {
+  color: var(--text-dim);
+  font-size: 0.85rem;
+  white-space: nowrap;
+}
+
+/* --- Welcome screen ------------------------------------------------------ */
+
+.screen--welcome {
+  width: min(600px, 100%);
+  padding: 36px 38px 32px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.notice {
+  margin: 26px 0 0;
+  max-width: 48ch;
+  color: var(--text-dim);
+  font-size: 0.85rem;
+  line-height: 1.55;
+}
+
+.notice code {
+  font-family: "SFMono-Regular", Consolas, monospace;
+  color: var(--text);
+}
+
+.notice a {
+  color: var(--text);
+}
+
+/* --- Game screen --------------------------------------------------------- */
+
+.screen--game {
+  width: min(640px, 100%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 13px;
+  position: relative;
+}
+
+.head,
+.message,
+.pack {
+  width: min(100%, 554px);
+}
+
+.head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.head__copy {
+  min-width: 0;
+}
+
+.status {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 0.84rem;
+  letter-spacing: 0.015em;
+}
+
+.rite {
+  margin: 1px 0 0;
+  color: var(--text);
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: 0.76rem;
+  letter-spacing: 0.035em;
+}
+
+/* --- Map: rock floor on a castle board ---------------------------------- */
+
+.board {
+  --map-size: 13;
+  display: grid;
+  grid-template-columns: repeat(var(--map-size), var(--tile));
+  grid-auto-rows: var(--tile);
+  gap: var(--gap);
+  padding: 10px;
+  margin: 0 auto;
+  width: fit-content;
+  position: relative;
+  background-color: #12110f;
+  background-image:
+    linear-gradient(rgba(15, 14, 13, 0.3), rgba(8, 8, 7, 0.42)),
+    url("../assets/rock-floor.svg");
+  background-size: auto, 260px 260px;
+  border: 1px solid #625a4f;
+  border-radius: 4px;
+  box-shadow:
+    0 0 0 2px #100f0e,
+    0 0 0 5px rgba(59, 54, 47, 0.78),
+    0 24px 58px rgba(0, 0, 0, 0.48),
+    inset 0 0 22px rgba(0, 0, 0, 0.45);
+}
+
+.board.is-aiming {
+  cursor: crosshair;
+}
+
+.board--size-5 {
+  --map-size: 5;
+}
+
+.board--size-7 {
+  --map-size: 7;
+}
+
+.board--size-9 {
+  --map-size: 9;
+}
+
+.board--size-11 {
+  --map-size: 11;
+}
+
+.board--size-13 {
+  --map-size: 13;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: calc(var(--tile) * 0.44);
+  user-select: none;
+  background: var(--tile-floor);
+  color: var(--text-dim);
+  border-radius: 2px;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.065),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.32),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.2);
+  transition: background 160ms ease, transform 160ms ease, color 160ms ease;
+}
+
+.tile--floor {
+  background:
+    linear-gradient(145deg, rgba(104, 94, 78, 0.9), rgba(59, 54, 46, 0.94));
+}
+
+.tile--wall {
+  background-color: var(--tile-wall);
+  background-image:
+    linear-gradient(rgba(25, 23, 21, 0.46), rgba(18, 17, 15, 0.5)),
+    url("../assets/castle-texture.svg");
+  background-size: auto, 180px 180px;
+  color: #938a7c;
+  font-size: calc(var(--tile) * 0.58);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.055), inset 0 -3px 0 rgba(0, 0, 0, 0.34);
+}
+
+.tile--treasure {
+  background: var(--tile-treasure);
+  color: var(--text);
+}
+
+.tile--rubble {
+  background-color: #2d2a26;
+  background-image:
+    linear-gradient(rgba(20, 18, 16, 0.32), rgba(12, 11, 10, 0.44)),
+    url("../assets/rock-floor.svg");
+  background-size: auto, 180px 180px;
+}
+
+.tile.is-fog {
+  background-color: #090b0f;
+  background-image: url("../assets/fog-tile.svg");
+  background-position: center;
+  background-size: 72px 72px;
+  color: transparent;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.025),
+    inset 0 0 0 1px rgba(0, 0, 0, 0.28);
+}
+
+.tile.is-torch-target {
+  z-index: 4;
+  outline: 2px solid #d9914f;
+  outline-offset: -2px;
+  animation: torchTargetPulse 900ms ease-in-out infinite;
+}
+
+.board.is-aiming .tile.is-torch-target {
+  box-shadow:
+    inset 0 0 0 4px rgba(217, 145, 79, 0.24),
+    0 0 0 1px rgba(255, 220, 164, 0.3);
+}
+
+.tile--altar {
+  background-color: var(--tile-altar);
+  color: #bdb29c;
+  box-shadow: inset 0 0 0 1px rgba(226, 214, 190, 0.12), inset 0 -2px 0 rgba(0, 0, 0, 0.32);
+}
+
+.tile--altar.is-seal-lit {
+  background-color: rgba(103, 87, 65, 0.9);
+  color: #f4ead6;
+  outline: 1px solid #9c8769;
+  outline-offset: -4px;
+}
+
+.tile--exit {
+  background: var(--tile-exit);
+  color: #171512;
+  font-size: calc(var(--tile) * 0.48);
+}
+
+.tile--exit.is-exit-locked {
+  background: #8d887e;
+  color: #403b34;
+}
+
+.tile--exit.is-exit-ready {
+  background: var(--tile-exit);
+  color: #171512;
+}
+
+.tile__sprite {
+  display: block;
+  width: 88%;
+  height: 88%;
+  object-fit: contain;
+  pointer-events: none;
+  filter: drop-shadow(0 4px 3px rgba(0, 0, 0, 0.48));
+}
+
+.tile.has-sprite {
+  color: transparent;
+}
+
+.tile.is-player .tile__sprite {
+  width: 92%;
+  height: 92%;
+  filter: drop-shadow(1px 3px 2px rgba(18, 15, 12, 0.46));
+}
+
+.tile.has-hazard:not(.is-player) .tile__sprite {
+  width: 90%;
+  height: 90%;
+}
+
+.tile--altar .tile__sprite {
+  width: 86%;
+  height: 86%;
+}
+
+.tile--exit .tile__sprite {
+  width: 84%;
+  height: 84%;
+}
+
+.tile--exit.is-exit-locked .tile__sprite {
+  filter: grayscale(0.78) brightness(0.68) drop-shadow(0 3px 2px rgba(0, 0, 0, 0.42));
+}
+
+.tile--exit.is-exit-ready .tile__sprite {
+  filter: brightness(1.08) drop-shadow(0 3px 2px rgba(0, 0, 0, 0.42));
+}
+
+.tile--rubble .tile__sprite {
+  width: 93%;
+  height: 93%;
+}
+
+.tile.is-player {
+  background: var(--tile-player);
+  color: #151412;
+  z-index: 2;
+  box-shadow: 0 5px 12px rgba(0, 0, 0, 0.36), inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+  animation: heroIdle 2.2s ease-in-out infinite;
+}
+
+.tile.is-unknown {
+  color: #b8ad9a;
+  font-weight: 600;
+}
+
+.tile.is-player.is-step {
+  animation: heroStep 190ms ease-out both;
+}
+
+.tile.is-player.is-blocked {
+  animation: heroBump 220ms ease both;
+}
+
+.tile.is-player.is-attacking {
+  animation: heroStrike 240ms ease-out both;
+}
+
+.tile.is-player.is-strike-kill {
+  animation: heroStrike 280ms ease-out both;
+}
+
+.tile.is-player.is-picking {
+  animation: heroPickup 300ms ease both;
+}
+
+.tile.is-player.is-casting {
+  animation: heroCast 360ms ease both;
+}
+
+.tile.is-player.is-awakening {
+  animation: heroRitual 420ms ease both;
+}
+
+.tile.is-player.is-looking {
+  animation: heroLook 360ms ease both;
+}
+
+.tile.is-player.is-rune-reject {
+  animation: heroReject 340ms ease both;
+}
+
+.tile.is-player.is-hurt {
+  animation: heroHurt 300ms ease both;
+}
+
+.tile::after {
+  pointer-events: none;
+}
+
+.tile.is-player.is-attacking::after,
+.tile.is-player.is-strike-kill::after,
+.tile.is-attacked::after {
+  content: "╱";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.55em;
+  font-weight: 600;
+  color: #171512;
+  animation: strikeArc 240ms ease-out both;
+}
+
+.tile.is-attacked::after {
+  color: #f3dfbd;
+  z-index: 3;
+}
+
+.tile.is-player.is-strike-kill::after,
+.tile.is-struck-kill::after {
+  content: "✦";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.55em;
+  font-weight: 600;
+  color: #e7a35c;
+  z-index: 3;
+  animation: emberBurst 320ms ease-out both;
+}
+
+.tile.is-player.is-picking::after {
+  content: "+";
+  position: absolute;
+  top: -2px;
+  right: 5px;
+  font-size: 0.8em;
+  font-weight: 600;
+  color: #171512;
+  animation: pickupSpark 300ms ease-out both;
+}
+
+.tile.is-player.is-casting::after {
+  content: "✧";
+  position: absolute;
+  top: -1px;
+  right: 4px;
+  font-size: 0.8em;
+  color: #171512;
+  animation: pickupSpark 360ms ease-out both;
+}
+
+.tile.is-player.is-awakening::after {
+  content: "◆";
+  position: absolute;
+  top: -1px;
+  right: 4px;
+  font-size: 0.72em;
+  color: #171512;
+  animation: pickupSpark 420ms ease-out both;
+}
+
+.tile.is-player.is-looking::after {
+  content: "…";
+  position: absolute;
+  top: -3px;
+  right: 5px;
+  font-size: 0.75em;
+  color: #171512;
+  animation: pickupSpark 360ms ease-out both;
+}
+
+.tile.has-item:not(.is-player):not(.has-hazard) {
+  animation: itemFloat 2s ease-in-out infinite;
+}
+
+.tile.has-hazard:not(.is-player) {
+  animation: monsterIdle 1.8s ease-in-out infinite;
+}
+
+.tile--altar.is-altar:not(.is-player):not(.is-seal-lit) {
+  animation: altarPulse 2.6s ease-in-out infinite;
+}
+
+.tile--exit.is-exit-ready:not(.is-player) {
+  animation: exitReady 1.4s ease-in-out infinite;
+}
+
+/* --- Action feedback and pack ------------------------------------------- */
+
+.message {
+  min-height: 2.9em;
+  margin: 0;
+  padding-left: 10px;
+  border-left: 2px solid #5b5348;
+  color: var(--text-dim);
+  font-size: 0.82rem;
+  line-height: 1.45;
+  animation: messageIn 240ms ease both;
+}
+
+.message.is-error {
+  color: #d2b8aa;
+  border-left-color: #8c6558;
+  animation: messageReject 240ms ease both;
+}
+
+.pack {
+  margin-top: 1px;
+}
+
+.pack__title {
+  margin: 0 0 5px;
+  font-size: 0.76rem;
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+
+.inventory {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.inventory__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+  padding: 2px 4px;
+  font-size: 0.88rem;
+  color: var(--text);
+}
+
+.inventory__icon {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 1px rgba(0, 0, 0, 0.42));
+}
+
+.inventory__label {
+  min-width: 0;
+}
+
+.inventory.is-updated .inventory__item {
+  animation: packFlash 280ms ease both;
+}
+
+.inventory__empty {
+  margin: 0;
+  font-size: 0.88rem;
+  color: var(--text-dim);
+}
+
+/* --- End of run ---------------------------------------------------------- */
+
+.banner {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(370px, 100%);
+  height: fit-content;
+  padding: 30px 26px;
+  background: #141311;
+  border: 1px solid var(--line);
+  box-shadow: 0 18px 55px rgba(0, 0, 0, 0.56);
+  text-align: center;
+  z-index: 5;
+  animation: fadeIn 260ms ease both;
+}
+
+.banner__title {
+  margin: 0 0 8px;
+  font-size: 1.3rem;
+  font-weight: 500;
+}
+
+.banner__text {
+  margin: 0 0 20px;
+  color: var(--text-dim);
+  font-size: 0.9rem;
+}
+
+/* --- Motion: small readable actions, motion reduced on request ---------- */
+
+@keyframes tileIn {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes heroIdle {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+
+  50% {
+    transform: translateY(-1.5px) scale(1.02);
+  }
+}
+
+@keyframes heroStep {
+  0% {
+    transform: translateY(6px) scale(0.93);
+  }
+
+  64% {
+    transform: translateY(-3px) scale(1.04);
+  }
+
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes heroBump {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  34% {
+    transform: translateX(-4px) rotate(-2deg);
+  }
+
+  68% {
+    transform: translateX(3px) rotate(1deg);
+  }
+}
+
+@keyframes heroStrike {
+  0% {
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+
+  42% {
+    transform: translateY(-2px) scale(1.13) rotate(-4deg);
+  }
+
+  72% {
+    transform: translateY(1px) scale(0.98) rotate(2deg);
+  }
+
+  100% {
+    transform: translateY(0) scale(1) rotate(0deg);
+  }
+}
+
+@keyframes heroPickup {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+
+  45% {
+    transform: translateY(-5px) scale(1.1);
+  }
+}
+
+@keyframes heroCast {
+  0%,
+  100% {
+    transform: rotate(0deg) scale(1);
+  }
+
+  35% {
+    transform: rotate(-5deg) scale(1.08);
+  }
+
+  68% {
+    transform: rotate(4deg) scale(0.98);
+  }
+}
+
+@keyframes heroRitual {
+  0%,
+  100% {
+    transform: scale(1) rotate(0deg);
+  }
+
+  38% {
+    transform: translateY(-4px) scale(0.96) rotate(-3deg);
+  }
+
+  72% {
+    transform: translateY(-2px) scale(1.09) rotate(2deg);
+  }
+}
+
+@keyframes heroReject {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  22% {
+    transform: translateX(-4px) scale(0.98);
+  }
+
+  46% {
+    transform: translateX(4px) scale(0.98);
+  }
+
+  70% {
+    transform: translateX(-2px);
+  }
+}
+
+@keyframes heroHurt {
+  0%,
+  100% {
+    transform: translateX(0) scale(1);
+  }
+
+  25% {
+    transform: translateX(-4px) scale(0.96);
+  }
+
+  55% {
+    transform: translateX(4px) scale(0.96);
+  }
+
+  78% {
+    transform: translateX(-2px) scale(1);
+  }
+}
+
+@keyframes heroLook {
+  0%,
+  100% {
+    transform: rotate(0deg);
+  }
+
+  35% {
+    transform: rotate(5deg) translateY(-1px);
+  }
+
+  68% {
+    transform: rotate(-4deg);
+  }
+}
+
+@keyframes strikeArc {
+  0% {
+    opacity: 0;
+    transform: translate(-9px, 8px) rotate(-32deg) scale(0.65);
+  }
+
+  38% {
+    opacity: 1;
+    transform: translate(0, 0) rotate(0deg) scale(1);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(9px, -9px) rotate(26deg) scale(1.18);
+  }
+}
+
+@keyframes emberBurst {
+  0% {
+    opacity: 0;
+    transform: scale(0.4) rotate(0deg);
+  }
+
+  45% {
+    opacity: 1;
+    transform: scale(1.25) rotate(22deg);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.8) rotate(48deg);
+  }
+}
+
+@keyframes pickupSpark {
+  0% {
+    opacity: 0;
+    transform: translateY(6px) scale(0.5);
+  }
+
+  42% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.05);
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(-17px) scale(0.85);
+  }
+}
+
+@keyframes monsterIdle {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+
+  50% {
+    transform: translateY(-2px) scale(1.035, 0.97);
+  }
+}
+
+@keyframes itemFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes altarPulse {
+  0%,
+  100% {
+    opacity: 0.84;
+    transform: scale(0.98);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.025);
+  }
+}
+
+@keyframes exitReady {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.055);
+  }
+}
+
+@keyframes torchTargetPulse {
+  0%,
+  100% {
+    opacity: 0.78;
+    transform: scale(0.98);
+  }
+
+  50% {
+    opacity: 1;
+    transform: scale(1.02);
+  }
+}
+
+@keyframes boardShake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  30% {
+    transform: translateX(-4px);
+  }
+
+  60% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes messageIn {
+  from {
+    opacity: 0;
+    transform: translateY(-3px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes messageReject {
+  0% {
+    opacity: 0;
+    transform: translateX(-3px);
+  }
+
+  50% {
+    opacity: 1;
+    transform: translateX(2px);
+  }
+
+  100% {
+    transform: translateX(0);
+  }
+}
+
+@keyframes packFlash {
+  from {
+    background: rgba(236, 231, 221, 0.1);
+    transform: translateX(-3px);
+  }
+
+  to {
+    background: transparent;
+    transform: translateX(0);
+  }
+}
+
+.board.is-damaged {
+  animation: boardShake 260ms ease;
+}
+
+/* Only the first paint of the board uses the tile entrance animation. */
+.board.is-fresh .tile {
+  animation: tileIn 220ms ease both;
+}
+
+@media (max-width: 700px) {
+  :root {
+    --tile: 34px;
+    --gap: 1px;
+  }
+
+  .app {
+    padding: 18px 10px;
+  }
+
+  .screen--welcome {
+    padding: 28px 24px 26px;
+  }
+
+  .title {
+    font-size: 2rem;
+  }
+
+  .board {
+    padding: 8px;
+    box-shadow:
+      0 0 0 1px #100f0e,
+      0 0 0 3px rgba(59, 54, 47, 0.78),
+      0 16px 38px rgba(0, 0, 0, 0.46),
+      inset 0 0 16px rgba(0, 0, 0, 0.34);
+  }
+
+  .status {
+    font-size: 0.76rem;
+  }
+
+  .rite {
+    font-size: 0.7rem;
+  }
+}
+
+@media (max-width: 520px) {
+  :root {
+    --tile: 29px;
+    --gap: 1px;
+  }
+
+  .app {
+    padding: 14px 8px;
+  }
+
+  .board {
+    padding: 6px;
+  }
+
+  .head {
+    gap: 8px;
+  }
+}
+
+@media (max-width: 420px) {
+  :root {
+    --tile: 24px;
+  }
+
+  .board {
+    padding: 5px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

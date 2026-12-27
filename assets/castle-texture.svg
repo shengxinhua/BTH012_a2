@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="640" viewBox="0 0 640 640">
+  <defs>
+    <filter id="coarse" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.022 0.04" numOctaves="4" seed="14" stitchTiles="stitch" result="noise"/>
+      <feColorMatrix in="noise" type="saturate" values="0" result="gray"/>
+      <feComponentTransfer in="gray">
+        <feFuncR type="linear" slope="0.55" intercept="0.18"/>
+        <feFuncG type="linear" slope="0.53" intercept="0.17"/>
+        <feFuncB type="linear" slope="0.5" intercept="0.16"/>
+      </feComponentTransfer>
+    </filter>
+    <filter id="grain" x="0" y="0" width="100%" height="100%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.72" numOctaves="3" seed="9" stitchTiles="stitch" result="noise"/>
+      <feColorMatrix in="noise" type="saturate" values="0"/>
+    </filter>
+  </defs>
+
+  <rect width="640" height="640" fill="#1b1a18"/>
+
+  <g fill="#201f1c" opacity="0.72">
+    <rect x="3" y="3" width="204" height="154"/>
+    <rect x="423" y="3" width="214" height="154"/>
+    <rect x="108" y="163" width="209" height="154"/>
+    <rect x="533" y="163" width="104" height="154"/>
+    <rect x="3" y="323" width="204" height="154"/>
+    <rect x="423" y="323" width="214" height="154"/>
+    <rect x="108" y="483" width="209" height="154"/>
+    <rect x="533" y="483" width="104" height="154"/>
+  </g>
+
+  <g fill="none" stroke="#0d0d0c" stroke-width="7" stroke-linecap="square">
+    <path d="M0 0H640M0 160H640M0 320H640M0 480H640M0 640H640"/>
+    <path d="M0 0V160M210 0V160M420 0V160M640 0V160"/>
+    <path d="M0 160V320M105 160V320M320 160V320M530 160V320M640 160V320"/>
+    <path d="M0 320V480M210 320V480M420 320V480M640 320V480"/>
+    <path d="M0 480V640M105 480V640M320 480V640M530 480V640M640 480V640"/>
+  </g>
+
+  <g fill="none" stroke="#34312d" stroke-width="1.6" opacity="0.55">
+    <path d="M0 7H640M0 167H640M0 327H640M0 487H640"/>
+    <path d="M7 0V160M217 0V160M427 0V160M7 160V320M112 160V320M327 160V320M537 160V320"/>
+  </g>
+
+  <g fill="none" stroke="#11110f" stroke-width="2" opacity="0.7">
+    <path d="M76 38l22 11 17-8M492 58l26-10 18 14M236 216l30 7 17-13M574 260l20 12M144 394l26-9 21 13M486 424l22 15 28-6M192 566l25 9 14-15"/>
+  </g>
+
+  <rect width="640" height="640" filter="url(#coarse)" opacity="0.32" style="mix-blend-mode:soft-light"/>
+  <rect width="640" height="640" filter="url(#grain)" opacity="0.13" style="mix-blend-mode:overlay"/>
+</svg>

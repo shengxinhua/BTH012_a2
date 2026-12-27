@@ -1,0 +1,393 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Ember Vault — Design Specification</title>
+<style>
+  @page {
+    size: A4;
+    margin: 14mm 14mm 14mm;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  body {
+    margin: 0;
+    color: #000000;
+    background: #ffffff;
+    font-family: "Helvetica Neue", Arial, "Segoe UI", sans-serif;
+    font-size: 8.6pt;
+    line-height: 1.36;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  h1 {
+    margin: 0 0 2mm;
+    font-size: 19pt;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+  }
+
+  h1 small {
+    display: block;
+    margin-top: 1.5mm;
+    font-size: 9pt;
+    font-weight: 400;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+  }
+
+  h2 {
+    margin: 4mm 0 1.3mm;
+    padding-bottom: 1mm;
+    font-size: 11.5pt;
+    font-weight: 600;
+    border-bottom: 0.7pt solid #000000;
+  }
+
+  h3 {
+    margin: 2.8mm 0 0.8mm;
+    font-size: 9.8pt;
+    font-weight: 600;
+  }
+
+  p {
+    margin: 0 0 1.8mm;
+  }
+
+  ul {
+    margin: 0 0 2mm;
+    padding-left: 5mm;
+  }
+
+  li {
+    margin-bottom: 0.35mm;
+  }
+
+  code {
+    font-family: "Cascadia Mono", Consolas, monospace;
+    font-size: 8pt;
+  }
+
+  .meta {
+    margin: 0 0 4mm;
+    font-size: 8pt;
+  }
+
+  .lead {
+    margin: 0 0 3mm;
+    padding-left: 3mm;
+    border-left: 1.4pt solid #000000;
+  }
+
+  .note {
+    font-size: 8pt;
+  }
+
+  .flow {
+    margin: 1mm 0 2.5mm;
+    font-family: "Cascadia Mono", Consolas, monospace;
+    font-size: 8pt;
+    line-height: 1.35;
+    white-space: pre-wrap;
+  }
+</style>
+</head>
+<body>
+
+<h1>Ember Vault
+  <small>Design specification · Part A · BTH012 Assignment 2</small>
+</h1>
+
+<p class="meta">Student: Zhao Yuxin &nbsp;·&nbsp; Course: BTH012 Advanced JavaScript &nbsp;·&nbsp; Stack: HTML5, DOM, CSS, native ES Modules, Node.js built-in modules, Vitest, ESLint</p>
+
+<p class="lead">Ember Vault is a turn based dungeon crawler rendered entirely with the DOM. The player explores a connected 13×13 winding castle maze under permanent fog of war, reads the entry inscription, wakes three rune altars in the inscribed order, finds the Ember Shard and escapes through a guarded sealed door. Initial vision shows every altar and the exit; every step reveals the surrounding 3×3 area and costs 1 health, and explored cells never fade again. Two Torches enter an aiming mode that reveals a chosen tile plus twelve Manhattan neighbours. Ember Sword unlocks strikes against monsters in the four adjacent tiles. Local SVG patterns supply castle walls and rock floors, while fifteen upgraded, ornate 96×96 sprites replace emoji for the walker, items, hazards, altars, exit and rubble. The compact HUD shows only player state.</p>
+
+<h2>1. The game and its gameplay</h2>
+
+<p><strong>Story.</strong> You step into a castle vault whose outer door closes behind you. The exit is held by three rune seals and by a final ember lock. The entry stone carries the only complete order of the three altars, and the Ember Shard answers the last lock once every seal is awake.</p>
+
+<p><strong>Goal.</strong> Read the entry inscription with <code>L</code>, wake the Moon, Ash and Flame altars in the order written there, find the Ember Shard and reach the exit tile (✦) in the bottom right corner before health runs out. The order is shuffled by the map seed, so each new vault has to be read instead of memorised.</p>
+
+<p><strong>Fog and exploration.</strong> Every tile starts unexplored except the entry's 3×3 neighbourhood, the three rune altars and the exit door. Unexplored tiles draw as dark fog tiles with no floor dot or hidden contents. Each accepted step calls <code>world.revealArea(target, { radius: 1 })</code>, exposing the surrounding nine tiles. <code>Location.explored</code> is permanent for the run: the renderer never dims previously explored tiles. Items and monsters may be concealed at placement with 14% and 18% probability respectively; a concealed object on an explored tile draws as <code>?</code> until the player steps onto that tile or a Torch identifies the area.</p>
+
+<p><strong>Torch aiming.</strong> The map contains exactly two Torches. Using one with keys 1–5 does not consume it immediately; it enters aiming mode at the player's tile, spends no turn and shows a pulsing target frame. Arrows or WASD move only the aiming mark, Space confirms, and Escape cancels without cost. Confirming consumes that Torch, adds one turn and calls <code>revealArea(target, { radius: 2, shape: 'diamond', identify: true })</code>: the target plus all twelve cells whose Manhattan distance is at most two are explored, permanently visible and unmasked.</p>
+
+<p><strong>Ember Sword reach.</strong> Equipping the sword adds 4 attack, sets <code>player.swordEquipped</code> and removes it from the pack. From then on <code>Game.attack()</code> first checks the current tile and, if empty, checks the four orthogonally adjacent tiles. A monster in one of those four tiles can be cut down without stepping onto its tile; an adjacent survivor does not counterattack, while a monster sharing the player's tile still counters as before.</p>
+
+<p><strong>Rune ritual and exit lock.</strong> Each generated map places three reachable rune altars with the seeded <code>pickSpread()</code> helper so they sit away from the entry, the exit and each other. Standing on an altar and pressing <code>E</code> tries to wake it. The correct next altar lights up, adds 8 points and advances the ritual by one step. Pressing <code>E</code> on an altar that is out of order deals 5 backlash damage, puts every altar back to sleep, resets progress to zero and repeats the inscribed order; lethal backlash ends the run. An already awake altar refuses a second activation and costs no turn. The exit checks the player in this order:</p>
+<ul>
+  <li>Without the Ember Shard, the ember lock flares once and the door remains closed.</li>
+  <li>With the shard but fewer than three awake seals, the door reports how many seals burn and remains closed.</li>
+  <li>With the shard and all three seals awake, the run is won.</li>
+</ul>
+
+<p><strong>Turn loop.</strong> Every accepted movement, attack, pickup, ritual attempt or successful item use counts one turn; rejected keys and already-active altars do not.</p>
+<ul>
+  <li>The keyboard produces a command object such as <code>{ type: 'move', direction: 'north' }</code> or <code>{ type: 'interact' }</code>.</li>
+  <li><code>Game.handleCommand()</code> dispatches it to <code>move</code>, <code>attack</code>, <code>pickUp</code>, <code>interact</code>, <code>useItem</code>, <code>look</code> or <code>restart</code>.</li>
+  <li><code>interact()</code> prefers items under the player, otherwise it calls <code>awakenAltar()</code> when a rune altar is present.</li>
+  <li>After a move the hazards on the new tile are resolved: a trap fires once and disappears, a monster keeps attacking, a swamp burns on every visit.</li>
+  <li><code>checkEnd()</code> runs: health at zero loses the run, standing on the exit wins only with the Ember Shard and a completed ritual.</li>
+  <li>Each command records a compact <code>lastEvent</code> object, such as <code>{ type: 'move', ok: true, hurt: false }</code> or <code>{ type: 'altar', ok: false, rejected: true }</code>. The renderer uses it only to choose CSS action classes; rules stay in <code>Game</code>.</li>
+  <li>The renderer redraws the map, the one-line status, the rune-rite line, the latest action message, the pack and the end banner from the new state.</li>
+</ul>
+
+<p><strong>Controls.</strong> Arrow keys or W A S D move one tile; Space attacks the monster on the current tile; E picks up items under the player or wakes the rune altar there; 1 to 5 use an item from the five-slot pack; L describes the current tile, including the entry inscription and altar state; F switches between window and fullscreen through the Fullscreen API.</p>
+
+<p><strong>Player and items.</strong> The walker starts with 250 health, attack 7, armor 0 and five pack slots. Every accepted movement, attack, pickup, ritual attempt, Torch confirmation or successful item use is one turn. Every accepted step additionally calls <code>player.bleed(1)</code>, ignoring armor; blocked moves cost neither health nor a turn. The bleed is silent attrition: it never sets <code>lastEvent.hurt</code>, so walking does not play the character hurt animation or shake the board. Only hazards, monster counterattacks and altar backlash set <code>hurt</code>. Healing Potion restores 25 health; Ember Sword adds 4 attack and unlocks adjacent strikes; Bone Shield adds 3 armor; either Torch runs the 13-tile aiming effect; Ember Shard is the passive quest item. The vault places two potions, two Torches, one sword, one shield and the shard, so the player must use equipment and potions instead of hoarding everything in five slots.</p>
+
+<p><strong>Hazards.</strong> Spike Trap deals 17 damage once and is removed; Boiling Swamp deals 10 damage on every visit; Ash Goblin has 8 hit points, hits for 10 and is worth 10 points; Ember Warden is the elite guard with 20 hit points, 18 damage and 30 points. The generator places seven goblins and one Warden against only one spike trap and one swamp — eight monsters versus two traps — and puts the Warden on a reachable floor tile next to the exit whenever one exists. Monster damage and trap damage are both higher than in the earlier balance pass.</p>
+
+<p><strong>Map generation.</strong> The default vault is 13×13. <code>generateMap()</code> builds a seeded depth-first maze over odd grid nodes, carving the connecting wall between each visited node and the next. A second pass opens a wall between existing corridors with 14% probability to add winding loops and alternative routes. <code>openDeadEnds()</code> remains as a safety net for custom or even-sized maps, and <code>scatterRubble()</code> converts 26% of remaining interior walls into impassable rubble, preserving connectivity. A typical 13×13 seed has about 76 reachable cells out of 169, roughly 15 rubble tiles and a corridor share under 50%, producing a longer, more winding route than the earlier 11×11 room. <code>freeLocations()</code> flood-fills only reachable floor tiles; altars are spread far from entry, exit and each other; the shard is placed far from those anchors; the Warden takes a floor neighbour of the exit when possible. Every open tile remains reachable.</p>
+
+<h2>2. Modules and files</h2>
+
+<ul>
+  <li><code>index.html</code> — welcome screen and game screen, no style attributes at all. The game screen now carries the status line, the rune-rite line and one live action-message line above the pack.</li>
+  <li><code>assets/castle-texture.svg</code> — tiled ashlar masonry with dark mortar, stone wear marks and two subtle SVG noise filters; used behind the page and inside wall tiles.</li>
+  <li><code>assets/rock-floor.svg</code> — cracked rock slabs, grit marks and stone speckles; used as the board surface behind the semi-transparent floor tiles.</li>
+  <li><code>assets/fog-tile.svg</code> — layered dark mist, gradual shading and fine grain used by every unexplored fog tile.</li>
+  <li><code>assets/sprites/*.svg</code> — fifteen upgraded local 96×96 character and object sprites: <code>player</code>, five items, four hazards, three rune altars, the exit door and rubble. Richer gradients, engraved details, layered outlines and a shared charcoal/ivory/ember palette make them read as a matching set; they are rendered as DOM images, never inline styles.</li>
+  <li><code>css/styles.css</code> — every style of the project: castle and rock backgrounds, fog tiles, 13×13 tight tile layout, torch reticle, upgraded sprite sizing, responsive breakpoints, compact player HUD, keyframes and reduced-motion overrides.</li>
+  <li><code>src/prng.js</code> — seeded pseudo random generator plus <code>randomInt</code>, <code>pick</code> and a <code>shuffled</code> generator.</li>
+  <li><code>src/altar.js</code> — <code>RUNE_DEFINITIONS</code>, the <code>RuneAltar</code> class and the <code>createRuneAltar()</code> factory.</li>
+  <li><code>src/item.js</code> — the <code>Item</code> class and five item factories.</li>
+  <li><code>src/hazard.js</code> — the <code>Hazard</code> base class, the <code>Monster</code> subclass and four hazard factories.</li>
+  <li><code>src/location.js</code> — the <code>Location</code> class and location types: floor, wall, rubble, exit, treasure and altar.</li>
+  <li><code>src/world.js</code> — the 13×13 <code>World</code>, seeded depth-first winding maze, loops, rubble, fog reveal helpers, spread placement and concealment rolls.</li>
+  <li><code>src/player.js</code> — the <code>Player</code> class.</li>
+  <li><code>src/game.js</code> — the <code>Game</code> class: state machine, turns, hazards, combat, item use, rune ritual, exit checks and action events.</li>
+  <li><code>src/renderer.js</code> — turns state into DOM nodes, appends local SVG sprite images and toggles classes only.</li>
+  <li><code>src/controller.js</code> — maps keyboard events to commands; E emits <code>interact</code> and number keys cover slots 1–5.</li>
+  <li><code>src/fullscreen.js</code> — thin wrapper around the Fullscreen API.</li>
+  <li><code>src/main.js</code> — assembles the objects and wires the buttons.</li>
+  <li><code>tests/</code> — twelve spec files plus <code>helpers/fakeDom.js</code>, a hand written DOM mock.</li>
+  <li><code>tools/serve.js</code> — a zero dependency static server built on the Node http module, needed because ES Modules cannot load from <code>file://</code>.</li>
+</ul>
+
+<h2>3. Classes and functions</h2>
+
+<p class="note">Every entry lists the signature, the returned value and a one line comment. <code>{a, b}</code> means a destructured options object.</p>
+
+<h3>3.1 Item — src/item.js</h3>
+<ul>
+  <li><code>constructor({name, description, icon, actions, value, concealed})</code> → <code>Item</code> — stores display data, the action map and whether the item can initially appear as a question mark.</li>
+  <li><code>get actionNames</code> → <code>string[]</code> — the keys of the action map, in insertion order.</li>
+  <li><code>hasAction(name)</code> → <code>boolean</code> — true when the action exists and is callable.</li>
+  <li><code>use(actionName, player, game)</code> → <code>{ok, message}</code> — runs the action and reports the outcome; an unknown action returns a failure.</li>
+  <li><code>describe()</code> → <code>string</code> — one line of "name — description" for the pack list.</li>
+  <li><code>createHealingPotion()</code>, <code>createEmberSword()</code>, <code>createBoneShield()</code>, <code>createTorch()</code>, <code>createEmberShard()</code> → <code>Item</code> — potion heals 25; sword adds attack 4 and sets <code>swordEquipped</code>; shield adds armor 3; Torch action delegates to <code>game.beginTorchTargeting(item)</code>; shard is passive.</li>
+</ul>
+
+<h3>3.2 Hazard and Monster — src/hazard.js</h3>
+<ul>
+  <li><code>constructor({name, description, damage, icon, kind, oneShot, concealed})</code> → <code>Hazard</code> — name, text, damage, icon, one-shot flag and optional concealed flag.</li>
+  <li><code>get isAlive</code> → <code>boolean</code> — a one shot hazard dies after it triggered, a repeating hazard never does.</li>
+  <li><code>apply(player)</code> → <code>{damage, message}</code> — damages the player and returns what was actually lost plus the log line.</li>
+  <li><code>constructor({name, description, damage, hp, points, icon})</code> → <code>Monster</code> — extends Hazard with hit points, score value and a death state.</li>
+  <li><code>get isAlive</code> → <code>boolean</code> — overrides the base class: alive while hit points stay above zero.</li>
+  <li><code>hit(power)</code> → <code>{killed, hp}</code> — takes the player attack and reports whether the monster died.</li>
+  <li><code>apply(player)</code> → <code>{damage, message}</code> — the monster strikes back.</li>
+  <li><code>createGoblin()</code>, <code>createEmberWarden()</code>, <code>createSpikeTrap()</code>, <code>createEmberSwamp()</code> → <code>Hazard</code> — the four hazard presets used by the generator.</li>
+</ul>
+
+<h3>3.3 RuneAltar — src/altar.js</h3>
+<ul>
+  <li><code>RUNE_DEFINITIONS</code> → <code>readonly object[]</code> — the Moon (☾), Ash (♨) and Flame (✹) definitions; each holds <code>id</code>, <code>sealName</code>, <code>name</code> and <code>icon</code>.</li>
+  <li><code>constructor({id, sealName, name, icon, order, lit})</code> → <code>RuneAltar</code> — stores the altar identity, display data, ritual order index and awake state.</li>
+  <li><code>get isLit</code> → <code>boolean</code> — true while this altar is awake.</li>
+  <li><code>wake()</code> → <code>boolean</code> — changes a sleeping altar to awake and returns true; returns false if it was already awake.</li>
+  <li><code>reset()</code> → <code>RuneAltar</code> — puts the altar back to sleep and returns itself for chaining.</li>
+  <li><code>describe()</code> → <code>string</code> — reports whether the rune is dark and cold or awake and softly humming, for <code>Location.describe()</code>.</li>
+  <li><code>createRuneAltar(options)</code> → <code>RuneAltar</code> — small factory used by <code>World.populate()</code>.</li>
+</ul>
+
+<h3>3.4 Location — src/location.js</h3>
+<ul>
+  <li><code>constructor({row, col, type, description})</code> → <code>Location</code> — one tile with coordinates, type, contents, optional altar, <code>visited</code>, permanent <code>explored</code> and <code>unmasked</code> fog flags. Types are floor, wall, rubble, exit, treasure and altar.</li>
+  <li><code>get isWalkable</code> → <code>boolean</code> — walls and collapsed rubble are solid; floor, exit, treasure and altar tiles can be entered.</li>
+  <li><code>get hasItems</code>, <code>get hasHazards</code>, <code>get hasAltar</code> → <code>boolean</code> — whether an item, a living hazard or a rune altar is present.</li>
+  <li><code>setAltar(altar)</code> → <code>Location</code> — stores the altar, changes the tile type to <code>altar</code> and returns the location.</li>
+  <li><code>addItem(item)</code>, <code>removeItem(item)</code> → <code>Location</code>, <code>boolean</code> — put an item down, take it away again.</li>
+  <li><code>addHazard(hazard)</code>, <code>removeHazard(hazard)</code> → <code>Location</code>, <code>boolean</code> — same for hazards.</li>
+  <li><code>describe()</code> → <code>string</code> — coordinates, floor flavour, altar state, items and danger in one readable paragraph.</li>
+</ul>
+
+<h3>3.5 World — src/world.js</h3>
+<ul>
+  <li><code>WORLD_SIZE</code>, <code>LOOP_CHANCE</code>, <code>RUBBLE_CHANCE</code>, <code>ITEM_CONCEAL_CHANCE</code>, <code>MONSTER_CONCEAL_CHANCE</code> → <code>13</code>, <code>0.14</code>, <code>0.26</code>, <code>0.14</code>, <code>0.18</code> — map size, extra-loop chance, rubble conversion and concealment probabilities.</li>
+  <li><code>constructor({size, seed, random})</code> → <code>World</code> — stores size (13 by default), start, exit, seeded generator, and resets <code>altars</code>, <code>riteOrder</code>, <code>riteStep</code> and <code>inscription</code>.</li>
+  <li><code>generate()</code> → <code>Location[][]</code> — consumes the maze row generator, runs <code>openDeadEnds()</code> and <code>scatterRubble()</code>, marks the exit, calls <code>populate()</code> and finally <code>writeInscription()</code>.</li>
+  <li><code>openDeadEnds()</code> → <code>World</code> — finds open tiles outside the start's reachable set and opens one adjacent non-border wall for each, keeping the seeded result deterministic.</li>
+  <li><code>scatterRubble()</code> → <code>World</code> — converts a seeded share of non-border interior walls into intact <code>rubble</code> tiles; connectivity is unchanged because rubble is also impassable.</li>
+  <li><code>revealArea(center, {radius, shape, identify})</code> → <code>Location[]</code> — marks explored tiles in a square (radius 1 for each step) or Manhattan diamond (radius 2 for a Torch); <code>identify</code> also sets <code>unmasked</code> on all touched tiles. It never clears an explored flag.</li>
+  <li><code>isBorder(location)</code> → <code>boolean</code> — true for row 0, column 0, the last row or the last column.</li>
+  <li><code>getLocation(row, col)</code> → <code>Location|null</code> — null outside the grid.</li>
+  <li><code>neighbor(position, direction)</code>, <code>neighbors(position)</code> → <code>Location|null</code>, <code>{direction: Location|null}</code> — the adjacent tile and the four walkable neighbours.</li>
+  <li><code>reachableLocations(position)</code> → <code>Location[]</code> — breadth-first flood fill from the start through walkable tiles.</li>
+  <li><code>freeLocations()</code> → <code>Location[]</code> — reachable floor tiles except the entry and the exit; this is the only pool used for placement.</li>
+  <li><code>populate()</code> → <code>World</code> — spreads three altars and the shard, guards the exit approach with the Warden, then places two potions, two Torches, sword and shield (six ordinary items), seven goblins, one spike trap and one swamp. It rolls 14% concealment for items and 18% for monsters.</li>
+  <li><code>writeInscription()</code> → <code>string</code> — reads <code>riteOrder</code>, stores the full sentence in <code>inscription</code> and writes the same order into the entry tile's description.</li>
+  <li><code>get riteComplete</code> → <code>boolean</code> — true when every altar is awake, or when a hand-built test map has no altars.</li>
+  <li><code>resetRitual()</code> → <code>World</code> — sets <code>riteStep</code> to zero and calls <code>reset()</code> on every altar.</li>
+  <li><code>generateMap(random, size)</code> — seeded depth-first maze over odd nodes; each visited node carves its connecting wall, 14% of eligible walls become loop openings, and every finished row is yielded in order.</li>
+</ul>
+
+<h3>3.6 Player — src/player.js</h3>
+<ul>
+  <li><code>constructor({name, hp, maxHp, attack, armor, capacity, position})</code> → <code>Player</code> — defaults are 250 health, 7 attack, 0 armor and capacity 5, plus coordinates, score, torch state and <code>swordEquipped=false</code>.</li>
+  <li><code>get isAlive</code>, <code>get isInventoryFull</code> → <code>boolean</code> — health above zero, and no room left in the pack.</li>
+  <li><code>takeDamage(amount)</code> → <code>number</code> — subtracts armor first, never below zero, returns the damage taken.</li>
+  <li><code>bleed(amount)</code> → <code>number</code> — removes direct health while ignoring armor and returns what was lost; movement calls it with 1.</li>
+  <li><code>heal(amount)</code> → <code>number</code> — heals up to the maximum only, returns the amount restored.</li>
+  <li><code>moveTo(position)</code> → <code>{row, col}</code> — sets and returns the new position.</li>
+  <li><code>addItem(item)</code>, <code>removeItem(item)</code>, <code>removeItemByName(name)</code> → <code>boolean</code>, <code>boolean</code>, <code>Item|null</code> — pack maintenance; adding fails when the pack is full.</li>
+  <li><code>hasItem(name)</code> → <code>boolean</code> — whether the pack holds an item with that name.</li>
+</ul>
+
+<h3>3.7 Game — src/game.js</h3>
+<ul>
+  <li><code>RITUAL_POINTS</code>, <code>RITUAL_BACKLASH</code>, <code>STEP_COST</code> → <code>8</code>, <code>5</code>, <code>1</code> — correct-altar score, wrong-order damage and direct health lost per accepted step.</li>
+  <li><code>constructor({seed, world, player})</code> → <code>Game</code> — creates world and player, state welcome, empty log, objective text and a welcome <code>lastEvent</code>.</li>
+  <li><code>start()</code> → <code>{ok, message, state}</code> — generates the map, places the player, resets Torch aiming, calls <code>revealInitialArea()</code>, then logs objective and inscription.</li>
+  <li><code>revealInitialArea()</code> → <code>Game</code> — reveals the entry's 3×3 square plus every altar tile and the exit tile, leaving the rest unexplored.</li>
+  <li><code>remember(type, ok, details)</code> → <code>object</code> — stores <code>lastEvent</code> for view-only feedback; it never changes game rules.</li>
+  <li><code>appendLog(message)</code>, <code>result(message, ok)</code>, <code>currentLocation()</code> — short message history capped at fourteen lines, uniform command result, and the tile under the player.</li>
+  <li><code>riteOrderText()</code> → <code>string</code> — formats the expected order as <code>Moon → Ash → Flame</code> for failure messages.</li>
+  <li><code>isExitOpen()</code> → <code>boolean</code> — true only when the pack holds the Ember Shard and <code>world.riteComplete</code> is true; used by renderer classes.</li>
+  <li><code>move(direction)</code> → <code>{ok, message, state}</code> — while aiming, delegates to <code>aimTorch()</code>. Otherwise rejects invalid moves with no cost; an accepted step advances one turn, reveals the target's 3×3 area, loses 1 health through <code>bleed()</code>, resolves hazards if alive and checks death.</li>
+  <li><code>resolveHazards(location)</code> → <code>string[]</code> — applies every living hazard once and drops the one shot ones.</li>
+  <li><code>attack()</code> → <code>{ok, message, state}</code> — confirms Torch aim while targeting. Otherwise attacks a monster on the current tile, or — when <code>swordEquipped</code> — a monster in the four orthogonal neighbours. Adjacent targets do not counterattack; the event records target, kill and adjacent flag.</li>
+  <li><code>beginTorchTargeting(item)</code>, <code>aimTorch(direction)</code>, <code>confirmTorch()</code>, <code>cancelTorch()</code> → outcome/result — enter aim mode without cost, move the target only, consume one Torch to reveal and identify the 13-tile diamond, or cancel for free.</li>
+  <li><code>pickUp()</code> → <code>{ok, message, state}</code> — moves every item from the tile into the pack and counts a turn; failure reasons are empty or full pack.</li>
+  <li><code>interact()</code> → <code>{ok, message, state}</code> — the E command: picks up items first, otherwise calls <code>awakenAltar()</code>, otherwise reports an empty tile.</li>
+  <li><code>awakenAltar()</code> → <code>{ok, message, state}</code> — compares the altar underfoot with <code>world.altars[world.riteStep]</code>; a match wakes and scores, a mismatch deals 5 backlash damage, resets the ritual, checks death and returns the inscribed order, and an awake altar refuses.</li>
+  <li><code>useItem(index)</code> → <code>{ok, message, state}</code> — runs the first action of the pack item, counts a turn only on success and records a cast event.</li>
+  <li><code>look()</code> → <code>{ok, message, state}</code> — returns the current tile description, including the entry inscription or altar state, without counting a turn.</li>
+  <li><code>handleCommand(command)</code> → <code>{ok, message, state}</code> — dispatches move, attack, pickup, interact, use, look, cancel and restart; during Torch aiming only aim movement, confirm, cancel and restart pass.</li>
+  <li><code>checkEnd()</code>, <code>end(outcome)</code> → <code>string</code> — decide and record won or lost; the exit requires shard first and then three awake seals.</li>
+  <li><code>restart({seed})</code> → <code>{ok, message, state}</code> — rebuilds world and player from the given seed, or the current one when none is passed, and starts again.</li>
+</ul>
+
+<h3>3.8 Renderer, Controller and helpers</h3>
+<ul>
+  <li><code>CSS</code> → <code>object</code> — exported classes for fog, aiming, Torch target, adjacent attack hit/kill, player actions, sprites, altars, exit states, updates and errors.</li>
+  <li><code>new Renderer(document)</code> — depends only on the injected document, which is what makes it testable with a fake DOM.</li>
+  <li><code>showScreen('welcome' | 'game')</code> → <code>string</code> — toggles the <code>is-hidden</code> class on the two screens.</li>
+  <li><code>render(game)</code> → <code>Renderer</code> — redraws board, status, rune rite, action message, pack and banner in that order.</li>
+  <li><code>ITEM_SPRITES</code>, <code>HAZARD_SPRITES</code>, <code>ALTAR_SPRITES</code>, <code>SPRITES</code> → <code>object</code> — private lookup tables mapping item names, hazard names, altar ids, player, rubble and exit to local <code>assets/sprites/*.svg</code> paths.</li>
+  <li><code>createTile(location, game)</code> → <code>HTMLElement</code> — unexplored tiles return as empty fog tiles with <code>dataset.visibility='fog'</code>. Explored tiles show altar/exit/rubble immediately, a concealed item or monster as <code>?</code> until <code>unmasked</code>, and plain floors with blank text and no dot. It also applies the Torch reticle and adjacent attack marks.</li>
+  <li><code>createSprite(source, className)</code> → <code>HTMLElement</code> — creates a decorative local <code>img</code> with empty alt and <code>aria-hidden</code>, used for board tiles and pack icons.</li>
+  <li><code>renderBoard(game)</code> → <code>board|null</code> — adds responsive <code>board--size-N</code> and <code>is-aiming</code>, rebuilds all fog/explored tiles, uses <code>is-fresh</code> only on first paint and flags health loss.</li>
+  <li><code>renderStatus(game)</code> → <code>status-value|null</code> — writes player-facing health, score, turn and carried Torch count, never the map seed.</li>
+  <li><code>renderRite(game)</code> → <code>rite-value|null</code> — writes the altar order and awake state, for example <code>Vault rite 1/3 · ◆ Flame → ◇ Ash → ◇ Moon</code>.</li>
+  <li><code>renderMessage(game)</code> → <code>message-value|null</code> — copies the newest log line to the compact feedback element and toggles <code>is-error</code> when the last command failed.</li>
+  <li><code>renderInventory(game)</code> → <code>inventory|null</code> — rebuilds each pack line as an SVG <code>inventory__icon</code> plus a numbered name/description label, and flags the list as updated after pickup or item use.</li>
+  <li><code>renderBanner(game)</code> → <code>banner|null</code> — keeps the existing win and loss messages.</li>
+  <li><code>new Controller({game, renderer, target, element})</code>, <code>Controller.mapKey(key)</code> → <code>command|null</code> — wires keys to commands; E maps to <code>interact</code>, keys 1–5 map to pack slots, Escape maps to <code>cancel</code>, and movement/attack double as Torch aim/confirm while targeting.</li>
+  <li><code>handleKeyDown(event)</code>, <code>bind()</code>, <code>unbind()</code> → <code>command</code>, <code>Controller</code>, <code>Controller</code> — handle one key, add and remove the keydown listener.</li>
+  <li><code>toggleFullscreen(element, doc)</code>, <code>isFullscreen(element)</code> → <code>boolean</code> — wrap the Fullscreen API and swallow a rejected request.</li>
+  <li><code>createRandom(seed)</code>, <code>randomInt(random, min, max)</code>, <code>pick(random, list)</code>, <code>shuffled(random, list)</code> → <code>function</code>, <code>number</code>, <code>*</code>, <code>generator</code> — seeded randomness; shuffling is also used to choose the ritual order and spawn priority.</li>
+  <li><code>readSeed(location)</code>, <code>randomSeed()</code>, <code>boot()</code> → <code>number|null</code>, <code>number</code>, <code>object</code> — read <code>?seed=</code> from the url, draw a fresh seed when the url has none, and assemble the running game.</li>
+</ul>
+
+<h2>4. Game flow</h2>
+
+<div class="flow">page load  ->  welcome  --start()-->  playing
+                    ^                        |
+                    |                        +-- accepted step ----------> -1 health, reveal 3×3
+                    |                        +-- Torch + Space ----------> reveal 13-cell diamond
+                    |                        +-- correct altar ----------> seal n of 3 (+8)
+                    |                        +-- wrong altar ------------> -5 health, seals reset
+                    |                        +-- exit, no shard ----------> door stays shut
+                    |                        +-- exit, shard, seals < 3 --> door stays shut
+                    |                        +-- exit + shard + 3 seals --> won
+                    |                        +-- health 0 ----------------> lost
+                    +-- restart()</div>
+
+<p>Three active states are managed through <code>GAME_STATE</code>; <code>won</code> and <code>lost</code> are the two terminal outcomes. Every command returns <code>{ok, message, state}</code>. The controller hands the game to <code>renderer.render(game)</code> afterwards, so data only flows from state to view and the view never writes back into the rules.</p>
+
+<p><strong>Ritual flow.</strong> <code>World.populate()</code> shuffles <code>RUNE_DEFINITIONS</code> with the map's seeded generator and creates one <code>RuneAltar</code> per entry in that order. <code>writeInscription()</code> copies the three seal names into both <code>world.inscription</code> and the start tile description. During play, <code>awakenAltar()</code> compares the altar under the player with <code>world.altars[world.riteStep]</code>. A match grants 8 points and advances the step; a mismatch calls <code>world.resetRitual()</code>, deals 5 backlash damage and checks death. <code>checkEnd()</code> tests death, then the shard, then all seals before calling <code>end('won')</code>.</p>
+
+<p><strong>Visual flow.</strong> Rules never query the DOM. <code>Game.remember()</code> records only action facts. <code>Renderer.createTile()</code> reads <code>lastEvent</code>, adds a class such as <code>is-step</code>, <code>is-blocked</code>, <code>is-attacking</code>, <code>is-hurt</code>, <code>is-picking</code>, <code>is-casting</code>, <code>is-awakening</code> or <code>is-rune-reject</code>, and the stylesheet supplies the movement. Rebuilding the board restarts one-shot tile animations on the new nodes, while ambient item, monster and altar movement stays continuous.</p>
+
+<p><strong>Fog and aim flow.</strong> <code>Location.explored</code> is monotonic: only <code>World.revealArea()</code> sets it true, and no step or render clears it. Unexplored tiles are created without children, text or sprites, so their underlying objects cannot leak. Concealed objects remain hidden behind <code>?</code> until <code>Location.unmasked</code> is set by stepping onto the tile or identifying it with a Torch. During Torch aim, <code>board.is-aiming</code> and one tile's <code>is-torch-target</code> class provide the only targeting visuals; no DOM is moved and no turn or health is spent until Space calls <code>confirmTorch()</code>.</p>
+
+<h2>5. Test plan</h2>
+
+<p>The suite uses Vitest and contains 194 tests across twelve spec files. Code that touches a Web API (DOM, Fullscreen) is exercised through a hand written fake DOM in <code>tests/helpers/fakeDom.js</code> plus <code>vi.fn()</code> spies, so everything runs in plain Node without a browser.</p>
+
+<h3>tests/prng.test.js, tests/item.test.js, tests/hazard.test.js, tests/player.test.js and tests/location.test.js</h3>
+<ul>
+  <li>Seeded randomness: range, determinism, bounds and lazy shuffling without mutating the source list.</li>
+  <li>Items and hazards: Torch requests aiming without consuming itself, sword sets <code>swordEquipped</code>, potion heals 25, shield adds 3, goblin hits for 10, Warden hits for 18, spike deals 17 and swamp deals 10.</li>
+  <li>Player: 250 health, attack 7, five slots, armor reduction, capped damage/healing, direct armor-ignoring bleed and inventory maintenance.</li>
+  <li>Location: walkability, explored/unmasked defaults, contents, altar state and the impassable rubble type.</li>
+</ul>
+
+<h3>tests/altar.test.js</h3>
+<ul>
+  <li>RuneAltar stores its identity and starts dark; wake succeeds once; reset puts it back to sleep; describe reports both states.</li>
+  <li>The rune definitions contain three distinct seals and icons.</li>
+</ul>
+
+<h3>tests/world.test.js</h3>
+<ul>
+  <li>generateMap yields one row per size, walls the border, carves a route from entry to exit and is deterministic for a seed.</li>
+  <li>World defaults to 13×13, exposes size, seed, start and exit, returns null outside and finds only walkable neighbours.</li>
+  <li>Generated terrain contains walls, rubble and winding open corridors; obstacle count, corridor share below 55% and reachable-cell range confirm a denser maze, while every open tile remains reachable.</li>
+  <li>Every open tile is reachable from the start after generation; free locations exclude start and exit and stay on floor tiles.</li>
+  <li>Exactly three reachable rune altars are placed, their order matches <code>riteOrder</code>, the inscription names all three seals and the shard, and <code>resetRitual()</code> clears every light.</li>
+  <li>Populate places two Torches, seven goblins, one Warden, one spike trap and one swamp, keeps the Warden beside the exit approach and remains deterministic.</li>
+  <li><code>revealArea()</code> marks exactly nine centre cells for radius 1, thirteen diamond cells for a radius-2 Torch and identifies contents when requested.</li>
+</ul>
+
+<h3>tests/game.test.js</h3>
+<ul>
+  <li>State and fog: start reveals the entry area plus all altars and exit while leaving other tiles unexplored; restart resets fog and aiming.</li>
+  <li>Movement: counts a turn, reveals a 3×3 square, keeps old explored tiles, loses exactly 1 health even through armor, records <code>hurt=false</code> for ordinary steps, records <code>hurt=true</code> when a hazard also hurts, costs nothing when blocked and can end the run through trek damage.</li>
+  <li>Hazards and combat: traps resolve once, swamps repeat, monsters counterattack on their tile, death ends the run, and an equipped Ember Sword attacks and kills monsters in adjacent tiles without taking a counterattack.</li>
+  <li>Torch aiming: using a Torch enters aim mode for free, movement moves only the target, Space consumes one Torch and identifies thirteen tiles, Escape cancels for free, and unrelated commands are blocked until then.</li>
+  <li>Items and interaction: pickups, pack limits, item use, passive quest item, empty interaction and pickup priority over an altar on the same tile.</li>
+  <li>Rune ritual: a correct altar wakes and scores 8, a wrong altar deals 5 backlash damage, resets all seals and repeats the order, lethal backlash ends the run, an awake altar costs no turn, and the exit stays sealed until both the shard and all three seals are ready.</li>
+  <li>Commands: every type dispatches through <code>handleCommand()</code>, including <code>interact</code>, and look reports the entry inscription.</li>
+</ul>
+
+<h3>tests/renderer.test.js, tests/controller.test.js and tests/fullscreen.test.js</h3>
+<ul>
+  <li>Renderer board and fog: unexplored tiles are empty cold blue-black fog nodes, explored warm-stone floors have no dot, board shake follows <code>lastEvent.hurt</code> rather than every health decrease, explored ordinary monsters/items use sprites, concealed items/monsters show <code>?</code> until unmasked, the Torch reticle shows over fog and the board exposes aiming mode.</li>
+  <li>Renderer actions and ritual: step, attack, kill, pickup and use classes; altar awake state; exit locked/ready classes; rune-rite progress text; latest message and error flag; pack update flag.</li>
+  <li>Renderer status and pack: exact health/score/turn/Torch-count line with no seed, sprite-backed pack row with numbered description, win and loss banners, and safe fallbacks.</li>
+  <li>Controller: arrows, WASD, action keys, E to <code>interact</code>, Escape to <code>cancel</code>, slots 1–5 with 6 ignored, F fullscreen, command forwarding, re-render, bind and unbind.</li>
+</ul>
+
+<h2>6. Front end requirements</h2>
+
+<ul>
+  <li>No inline styles anywhere: the markup has no style attributes and the scripts only touch <code>classList</code>, <code>dataset</code>, attributes and <code>textContent</code>; all visual rules live in <code>css/styles.css</code>.</li>
+  <li>Two local SVG textures separate the settings: <code>castle-texture.svg</code> repeats behind the whole page and inside wall tiles, while <code>rock-floor.svg</code> sits under the translucent board and floor tiles.</li>
+  <li>The interface stays compact and player-facing: health/score/turn/Torch count, rune-rite progress, 13×13 map, one latest-action message, pack and end banner. Fog, Torch aim and Esc hints appear only when relevant.</li>
+  <li>Graphics are DOM: 169 tiles hold the 13×13 map. Fog tiles use <code>fog-tile.svg</code>; fifteen upgraded 96×96 SVG sprites render through empty-alt <code>img</code> nodes for player, items, hazards, altars, exit and rubble. Plain floor tiles are intentionally blank.</li>
+  <li>Tiles are tightly packed like small ceramic/stone tiles: desktop cells are 40 px with a 1 px grout gap, 2 px radius and layered inset bevels, with no floor dot. Media queries step to 34, 29 and 24 px at 700, 520 and 420 px so the whole 13-column board fits narrow screens.</li>
+  <li>Small actions are explicit and restrained: <code>tileIn</code> brings in the first board paint; <code>heroIdle</code>, <code>heroStep</code>, <code>heroBump</code>, <code>heroStrike</code>, <code>heroPickup</code>, <code>heroCast</code>, <code>heroRitual</code>, <code>heroReject</code>, <code>heroLook</code> and <code>heroHurt</code> move the player; <code>strikeArc</code>, <code>emberBurst</code> and <code>pickupSpark</code> draw short pseudo-element marks; <code>monsterIdle</code>, <code>itemFloat</code>, <code>altarPulse</code> and <code>exitReady</code> keep objects alive; <code>boardShake</code>, <code>fadeIn</code>, <code>messageIn</code>, <code>messageReject</code> and <code>packFlash</code> confirm state changes.</li>
+  <li><code>prefers-reduced-motion: reduce</code> collapses every animation and transition to almost zero so the full game remains readable without movement.</li>
+  <li>Fullscreen is reachable from the F key and from a text button, both through <code>toggleFullscreen()</code>. All text shown on screen is in English.</li>
+</ul>
+
+<h2>7. Changes compared with the plan</h2>
+
+<ul>
+  <li>The plan used jsdom for the DOM tests. Because the assignment only allows the standard library and the test tools, this became a hand written fake DOM driven by <code>vi.fn()</code> spies.</li>
+  <li>The plan had a separate <code>Battle</code> class. Combat turned out to be one <code>apply()</code> from the monster and one <code>hit()</code> from the player, so it moved into <code>Game.attack()</code> and <code>Monster</code>.</li>
+  <li>The first interface draft had a log panel, stat bars and glow effects; those were removed, leaving a compact status line, one action-message line, the map and the pack. The later upgrade kept that compact layout.</li>
+  <li>The original release escaped as soon as the player reached the exit with the Ember Shard. The upgraded release adds three seed-shuffled rune seals, an entry inscription, wrong-order backlash and repair, so reaching the exit now requires reading, planning a route and executing the sequence as well as finding the shard.</li>
+  <li>The original palette was almost entirely flat colour. The upgrade adds two monochrome SVG textures, fifteen custom sprites and small class-driven actions while keeping the DOM-only renderer, CSS-only visuals and fake-DOM testability unchanged.</li>
+  <li>The second difficulty pass raised the vault to 11×11 with rubble and an exit-adjacent Warden. The current pass expands it again to a 13×13 depth-first winding maze with loop openings, adds permanent fog in a colder, much darker blue-black palette, two aimed Torches whose radius-2 diamond reveals 13 tiles, concealed items/monsters, a 1-health step cost, 250 starting health, adjacent Ember Sword attacks, more and harder monsters, fewer traps, tightly packed blank warm-stone floor tiles, a larger wall symbol and completely redrawn 96×96 icons. Walking attrition no longer triggers hurt or board-shake feedback.</li>
+</ul>
+
+</body>
+</html>

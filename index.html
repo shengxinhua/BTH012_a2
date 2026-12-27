@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ember Vault</title>
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <div id="app" class="app">
+    <section id="welcome-screen" class="screen screen--welcome">
+      <h1 class="title">Ember Vault</h1>
+      <p class="subtitle">Three rune seals, one ember shard, and a vault where every step costs blood.</p>
+
+      <p id="objective-text" class="objective">Read the entry inscription, wake the three rune altars in its order, then carry the Ember Shard to the sealed door (✦).</p>
+
+      <ul class="controls">
+        <li>Arrow keys or W A S D &mdash; move one tile</li>
+        <li>Space &mdash; attack, swing the Ember Sword into an adjacent tile, or confirm Torch aim</li>
+        <li>E &mdash; pick up items or awaken the rune altar under you</li>
+        <li>1 to 5 &mdash; use an item; a Torch enters aim mode</li>
+        <li>Esc &mdash; cancel Torch aim</li>
+        <li>L &mdash; read the current tile or entry inscription</li>
+        <li>F &mdash; toggle fullscreen</li>
+      </ul>
+
+      <button id="start-button" class="button" type="button">Enter the vault</button>
+
+      <p id="serve-notice" class="notice is-hidden">
+        This page was opened straight from disk, and browsers block ES Modules over
+        <code>file://</code>, so the game cannot start here. Run <code>npm start</code> in the
+        project folder and open <a href="http://localhost:8080/">http://localhost:8080</a>.
+      </p>
+    </section>
+
+    <section id="game-screen" class="screen screen--game is-hidden">
+      <header class="head">
+        <div class="head__copy">
+          <p id="status-value" class="status"></p>
+          <p id="rite-value" class="rite"></p>
+        </div>
+        <button id="fullscreen-button" class="button button--quiet" type="button">Fullscreen</button>
+      </header>
+
+      <div id="board" class="board" aria-label="Dungeon map"></div>
+      <p id="message-value" class="message" aria-live="polite"></p>
+
+      <section class="pack">
+        <h2 class="pack__title">Pack</h2>
+        <ul id="inventory" class="inventory"></ul>
+      </section>
+
+      <div id="banner" class="banner is-hidden">
+        <h2 id="banner-title" class="banner__title"></h2>
+        <p id="banner-text" class="banner__text"></p>
+        <button id="restart-button" class="button" type="button">Play again</button>
+      </div>
+    </section>
+  </div>
+
+  <script src="src/serve-check.js"></script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
